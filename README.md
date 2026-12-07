@@ -120,6 +120,54 @@ the certificate's **Renew** action to renew it manually.
 Once a `dryrun` certificate has worked, remove `dryrun` from the profile (or
 set it to `false`) and renew the certificate to get a trusted certificate.
 
+### Requesting a certificate from the Avi shell
+
+Instead of step 4, you can create the CSR certificate from the Avi shell
+(`shell` on the Controller, or `avi_shell --address <controller>`). There is
+no separate step to send the CSR to the CA: saving a CSR certificate that
+references the profile makes the Controller create the key and CSR and run
+the script, which gets the certificate signed.
+
+With the profile from step 3 named `letsencrypt-cloudflare`:
+
+```
+configure sslkeyandcertificate www.example.com-EC
+ certificate_management_profile_ref letsencrypt-cloudflare
+ type ssl_certificate_type_virtualservice
+ key_params
+  algorithm ssl_key_algorithm_ec
+  ec_params
+   curve ssl_key_ec_curve_secp256r1
+   save
+  save
+ certificate
+  no self_signed
+  subject
+   common_name www.example.com
+   save
+  subject_alt_names www.example.com
+  subject_alt_names api.example.com
+  save
+ save
+```
+
+- Each `save` closes the current sub-object. The last one creates the
+  certificate and starts the request, which takes about a minute.
+- `type ssl_certificate_type_virtualservice` is the default. Without
+  `key_params`, the key is RSA 2048 bit. Use a
+  [supported key](#how-it-works).
+- Each `subject_alt_names` line adds one domain (optional). Every domain
+  must be in a Cloudflare zone the token can edit.
+- Use tab completion in the shell to check keywords and values.
+
+Check the result with `show sslkeyandcertificate www.example.com-EC`: once
+it's issued, `status` is `SSL_CERTIFICATE_FINISHED` and the issuer is Let's
+Encrypt (`(STAGING) ...` with `dryrun`).
+
+To renew it manually outside the UI, call the Controller API:
+`POST /api/sslkeyandcertificate/<uuid>/renew` with an empty JSON body
+(`{}`).
+
 ### Troubleshooting
 
 - Set `debug` to `true` in the profile and renew the certificate. The
